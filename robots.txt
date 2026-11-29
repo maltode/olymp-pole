@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /kabinet/
 Disallow: /trener/
+Disallow: /moi/
 
 Sitemap: https://olymppole.ru/sitemap.xml

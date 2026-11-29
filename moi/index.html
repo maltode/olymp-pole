@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Мои записи · Olymp Pole</title>
+<meta name="theme-color" content="#14100E">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="../kabinet/kabinet.css?v=20261128n">
+<style>
+  /* Страница ученика «Мои записи» (29.11): открывается из бота, ближайшие записи, абонемент, прошедшие занятия */
+  body{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+  main{max-width:640px}
+  .privet{margin:8px 0 4px}
+  .blok-zag{margin:32px 0 8px;font-size:var(--fs);color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+  .den-zag{margin:16px 0 8px;font-size:var(--fs);font-weight:600}
+  .zan{margin-bottom:8px}
+  .zan-telo{display:grid;gap:8px;padding:16px}
+  .zan-telo p{font-size:var(--fs);color:var(--muted)}
+  .zan.otm .zan-shapka b{text-decoration:line-through}
+  .ab-chislo{display:flex;align-items:baseline;gap:8px}
+  .ab-chislo b{font-size:40px;line-height:1;font-weight:600;color:var(--acc)}
+  .ab-chislo span{color:var(--muted)}
+  .ab.neakt .ab-chislo b{color:var(--muted)}
+  .bylo li{display:flex;justify-content:space-between;gap:8px;list-style:none;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs)}
+  .bylo li span{color:var(--muted);white-space:nowrap}
+  .podval{margin-top:32px}
+  .podval a{color:var(--acc)}
+  .soobsh{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:608px;margin:0 auto;padding:16px;border-radius:var(--r);background:var(--surface2);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:var(--fs);opacity:0;transform:translateY(8px);transition:opacity .3s ease-out,transform .3s ease-out;pointer-events:none}
+  .soobsh.vid{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.soobsh{transition:none}}
+</style>
+</head>
+<body>
+<header class="verh">
+  <b class="imya"><img src="../img/logo.png" width="342" height="120" alt="Olymp Pole"></b>
+  <span class="kto" id="kto">мои записи</span>
+</header>
+
+<main>
+  <section id="zagruzka" class="pusto"><p>Загружаем ваши записи…</p></section>
+
+  <section id="vne" class="pusto" hidden>
+    <h1>Мои записи</h1>
+    <p>Эта страница открывается из бота студии: нажмите в боте кнопку «Мои записи», там же будет кнопка «Открыть «Мои записи»».</p>
+    <div class="knopki"><a class="btn" href="https://t.me/OlympePoleBot">Открыть бота студии</a></div>
+  </section>
+
+  <section id="nomer" class="pusto" hidden>
+    <h1>Нужен ваш номер</h1>
+    <p>Вернитесь в бот, нажмите «Мои записи», а затем «Поделиться номером». Номер передаст сам Telegram, и здесь появятся ваши записи и абонемент.</p>
+    <div class="knopki"><button type="button" class="btn" id="v-bot">Вернуться в бот</button></div>
+  </section>
+
+  <section id="ekran" hidden>
+    <h1 class="privet" id="privet">Мои записи</h1>
+    <p class="prim">Данные обновляются при каждом открытии страницы.</p>
+
+    <h2 class="blok-zag">Ближайшие записи</h2>
+    <div id="skoro"></div>
+
+    <h2 class="blok-zag">Абонемент</h2>
+    <div id="abon"></div>
+
+    <div id="bylo-blok" hidden>
+      <h2 class="blok-zag">Прошедшие занятия</h2>
+      <ul class="bylo" id="bylo"></ul>
+    </div>
+
+    <p class="prim podval" id="podval"></p>
+  </section>
+</main>
+
+<div class="soobsh" id="soobsh" role="status" aria-live="polite"></div>
+
+<script src="moi.js?v=20261129a"></script>
+</body>
+</html>
