@@ -509,3 +509,20 @@ body.okno-otkryto{overflow:hidden}
   .shapka nav{gap:16px}
   .shapka .btn--mal{padding:8px 16px}
 }
+
+/* 29.11: меню на телефоне и планшете (до 1024 px): кнопка «Меню» справа от «Записаться», список разделов выпадает под шапкой */
+.menu-knopka{display:none}
+@media (max-width:1023px){
+  .shapka .wrap{gap:8px}
+  .shapka .imya{margin-right:auto}
+  .menu-knopka{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;border:1px solid var(--line);border-radius:var(--r);background:transparent;color:var(--ink);cursor:pointer}
+  .menu-knopka svg{width:24px;height:24px}
+  .menu-knopka .ikon-x,.shapka.otkryto .menu-knopka .ikon-menu{display:none}
+  .shapka.otkryto .menu-knopka .ikon-x{display:block}
+  .shapka.otkryto .menu-knopka{border-color:var(--gold)}
+  .shapka.otkryto nav{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;position:absolute;left:0;right:0;top:100%;padding:8px max(16px,calc((100% - 1120px)/2)) 16px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 16px 32px rgba(0,0,0,.4);font-size:var(--fm);animation:menu-vniz .3s ease-out}
+  .shapka.otkryto nav a{padding:12px 0;border-bottom:1px solid var(--line)}
+  .shapka.otkryto nav a:nth-last-child(-n+2){border-bottom:0}
+}
+@keyframes menu-vniz{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.shapka.otkryto nav{animation:none}}
