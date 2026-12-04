@@ -71,7 +71,7 @@
     var tochki = '';
     for (var i = 0; i < a.total; i++) tochki += '<i' + (i < a.used ? ' class="z"' : '') + '></i>';
     var srok = a.active
-      ? (a.until ? 'Действует до ' + den(a.until) + ' включительно.' : 'Без срока.')
+      ? (a.until ? 'Действует до ' + den(a.until) + ' включительно.' : a.s_pervogo ? '30 дней начнутся с первого занятия.' : 'Без срока.')
       : a.konec === 'srok' ? 'Срок закончился ' + den(a.until) + '.' : a.konec === 'used' ? 'Все занятия использованы.' : 'Абонемент закрыт.';
     var zam = a.zamorozka ? '<p>Заморозка: ' + den(a.zamorozka) + '.</p>' : '';
     var daty = a.dates.length ? '<p>Посещения: ' + a.dates.map(function (x) { var y = d(x); return y.getUTCDate() + '.' + String(y.getUTCMonth() + 1).padStart(2, '0'); }).join(', ') + '</p>' : '<p>Посещений по абонементу пока нет.</p>';

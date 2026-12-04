@@ -191,7 +191,7 @@
       var list = j.list.filter(function (a) { return abonFiltr === 'all' || a.active; });
       $('#abon-spisok').innerHTML = list.length ? list.map(function (a) {
         return '<button type="button" class="ab' + (a.active ? '' : ' neakt') + '" data-ab="' + a.id + '"><div class="ab-v"><b>№' + a.id + ' ' + esc(a.name) + '</b><span>осталось ' + a.left + ' из ' + a.total + '</span></div>' +
-          tochki(a.total, a.used) + '<p>' + (a.phone ? tel(a.phone) + ' · ' : '') + (a.until ? (a.until < TODAY ? 'срок вышел ' : 'до ') + dkor(a.until) : 'без срока') + (a.closed ? ' · закрыт' : '') + (a.last ? ' · был(а) ' + dkor(a.last) : '') + '</p></button>';
+          tochki(a.total, a.used) + '<p>' + (a.phone ? tel(a.phone) + ' · ' : '') + (a.until ? (a.until < TODAY ? 'срок вышел ' : 'до ') + dkor(a.until) : a.s_pervogo ? 'срок с первого занятия' : 'без срока') + (a.closed ? ' · закрыт' : '') + (a.last ? ' · был(а) ' + dkor(a.last) : '') + '</p></button>';
       }).join('') : '<p class="pustaya">' + (abonFiltr === 'act' ? 'Действующих абонементов нет. «Новый», чтобы оформить.' : 'Ничего не нашлось.') + '</p>';
     }).catch(function () {});
   }
@@ -206,16 +206,19 @@
     okno('Новый абонемент', '<form id="f-ab"><label for="a-imya">Имя и фамилия</label><input id="a-imya" required maxlength="60">' +
       '<label for="a-tel">Телефон (по нему абонемент найдётся в записях)</label><input id="a-tel" type="tel" inputmode="tel" placeholder="+7 900 000-00-00">' +
       '<label>Занятий</label><div class="dva"><label class="gal"><input type="radio" name="a-n" value="4">4 занятия, 4 200 ₽</label><label class="gal"><input type="radio" name="a-n" value="8" checked>8 занятий, 8 000 ₽</label></div>' +
-      '<div class="dva"><div><label for="a-kup">Куплен</label><input id="a-kup" type="date" value="' + TODAY + '"></div><div><label for="a-do">Действует до</label><input id="a-do" type="date" value="' + addDays(TODAY, abonDays - 1) + '"></div></div>' +
-      '<label class="gal"><input type="checkbox" id="a-bez">Без срока</label>' +
+      '<label for="a-kup">Куплен</label><input id="a-kup" type="date" value="' + TODAY + '">' +
+      '<label>Срок</label><label class="gal"><input type="radio" name="a-srok" value="p" checked>30 дней с первого занятия</label>' +
+      '<label class="gal"><input type="radio" name="a-srok" value="bez">без срока</label><label class="gal"><input type="radio" name="a-srok" value="d">до даты</label>' +
+      '<input id="a-do" type="date" aria-label="Действует до" value="' + addDays(TODAY, abonDays - 1) + '" disabled>' +
       '<label for="a-zam">Заметка (необязательно)</label><input id="a-zam" maxlength="300">' +
       '<div class="knopki"><button class="btn" type="submit">Оформить</button></div></form>');
     $('#a-kup').addEventListener('change', function () { if (this.value) $('#a-do').value = addDays(this.value, abonDays - 1); });
-    $('#a-bez').addEventListener('change', function () { $('#a-do').disabled = this.checked; });
+    document.querySelectorAll('input[name=a-srok]').forEach(function (r) { r.addEventListener('change', function () { $('#a-do').disabled = this.value !== 'd'; }); });
     $('#f-ab').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var name = $('#a-imya').value.trim(); if (!name) return;
-      api('abon_new', { name: name, phone: $('#a-tel').value.trim(), total: +document.querySelector('input[name=a-n]:checked').value, bought: $('#a-kup').value, until: $('#a-bez').checked ? '' : $('#a-do').value, note: $('#a-zam').value.trim() })
+      var srok = document.querySelector('input[name=a-srok]:checked').value;
+      api('abon_new', { name: name, phone: $('#a-tel').value.trim(), total: +document.querySelector('input[name=a-n]:checked').value, bought: $('#a-kup').value, until: srok === 'd' ? $('#a-do').value : '', s_pervogo: srok === 'p', note: $('#a-zam').value.trim() })
         .then(function (j) { tost('Абонемент №' + j.id + ' оформлен. Скажите номер ученику'); abonKarta(j.id); risAbon(); }).catch(function () {});
     });
   });
@@ -223,7 +226,7 @@
     api('abon_get', { id: id }).then(function (j) {
       var a = j.abon;
       okno('Абонемент №' + a.id, '<p><b>' + esc(a.name) + '</b>' + (a.phone ? ' · <a href="' + telHref(a.phone) + '">' + tel(a.phone) + '</a>' : '') + '</p>' +
-        '<p class="prim">Осталось ' + a.left + ' из ' + a.total + ' · куплен ' + dkor(a.bought) + ' · ' + (a.until ? 'до ' + dkor(a.until) : 'без срока') + (a.closed ? ' · закрыт' : '') + '</p>' +
+        '<p class="prim">Осталось ' + a.left + ' из ' + a.total + ' · куплен ' + dkor(a.bought) + ' · ' + (a.until ? 'до ' + dkor(a.until) : a.s_pervogo ? '30 дней начнутся с первого занятия' : 'без срока') + (a.closed ? ' · закрыт' : '') + '</p>' +
         (a.note ? '<p class="prim">' + esc(a.note) + '</p>' : '') +
         (a.total === 8 && a.until ? (a.zam_dni ? '<p class="prim">Заморожено ' + a.zam_dni + ' из 7 дней, срок продлён. <button type="button" class="ssylka" id="e-zam-otm">Отменить заморозку</button></p>' : '') +
           (a.zam_dni < 7 ? '<form id="f-zam" class="dva"><select id="e-zam-dni" aria-label="Дней заморозки">' +
@@ -236,7 +239,7 @@
         }).join('') : '<li class="prim">Посещений пока нет</li>') + '</ul>' +
         '<details style="margin-top:16px"><summary class="ssylka">Изменить абонемент</summary><form id="f-ab-ed">' +
         '<label for="e-imya">Имя</label><input id="e-imya" value="' + esc(a.name) + '"><label for="e-tel">Телефон</label><input id="e-tel" type="tel" value="' + esc(a.phone) + '">' +
-        '<div class="dva"><div><label for="e-n">Занятий</label><input id="e-n" type="number" min="1" max="50" value="' + a.total + '"></div><div><label for="e-do">До (пусто = без срока)</label><input id="e-do" type="date" value="' + (a.until || '') + '"></div></div>' +
+        '<div class="dva"><div><label for="e-n">Занятий</label><input id="e-n" type="number" min="1" max="50" value="' + a.total + '"></div><div><label for="e-do">' + (a.s_pervogo ? 'До (считается сам)' : 'До (пусто = без срока)') + '</label><input id="e-do" type="date" value="' + (a.until || '') + '"></div></div>' +
         '<label for="e-zam">Заметка</label><input id="e-zam" value="' + esc(a.note) + '">' +
         '<div class="knopki"><button class="btn" type="submit">Сохранить</button><button class="btn btn--opas" type="button" id="e-zakr">' + (a.closed ? 'Открыть снова' : 'Закрыть абонемент') + '</button></div></form></details>');
       $('#f-otm').addEventListener('submit', function (ev) {
