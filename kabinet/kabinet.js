@@ -25,7 +25,7 @@
         return r.json();
       })
       .then(function (j) { if (j.error && !j.ok) throw new Error(j.error); return j; })
-      .catch(function (e) { if (e.message !== 'auth') tost(e.message === 'bad' ? 'Проверьте поля формы' : 'Не получилось: нет связи или ошибка. Попробуйте ещё раз.'); throw e; });
+      .catch(function (e) { if (e.message !== 'auth') tost({ bad: 'Проверьте поля формы', peresek: 'Этот период пересекается с уже внесённой справкой', pozdno: 'Справка начинается после окончания абонемента', nosrok: 'Морозить нечего: срок ещё не идёт или абонемент без срока' }[e.message] || 'Не получилось: нет связи или ошибка. Попробуйте ещё раз.'); throw e; });
   }
   function pokazatVhod() {
     document.querySelectorAll('.vkladka').forEach(function (s) { s.hidden = true; });
@@ -191,7 +191,7 @@
       var list = j.list.filter(function (a) { return abonFiltr === 'all' || a.active; });
       $('#abon-spisok').innerHTML = list.length ? list.map(function (a) {
         return '<button type="button" class="ab' + (a.active ? '' : ' neakt') + '" data-ab="' + a.id + '"><div class="ab-v"><b>№' + a.id + ' ' + esc(a.name) + '</b><span>осталось ' + a.left + ' из ' + a.total + '</span></div>' +
-          tochki(a.total, a.used) + '<p>' + (a.phone ? tel(a.phone) + ' · ' : '') + (a.until ? (a.until < TODAY ? 'срок вышел ' : 'до ') + dkor(a.until) : a.s_pervogo ? 'срок с первого занятия' : 'без срока') + (a.closed ? ' · закрыт' : '') + (a.last ? ' · был(а) ' + dkor(a.last) : '') + '</p></button>';
+          tochki(a.total, a.used) + '<p>' + (a.phone ? tel(a.phone) + ' · ' : '') + (a.nachat_do ? 'начать до ' + dkor(a.nachat_do) : a.until ? (a.until < TODAY ? 'срок вышел ' : 'до ') + dkor(a.until) : a.s_pervogo ? 'срок с первого занятия' : 'без срока') + (a.closed ? ' · закрыт' : '') + (a.last ? ' · был(а) ' + dkor(a.last) : '') + '</p></button>';
       }).join('') : '<p class="pustaya">' + (abonFiltr === 'act' ? 'Действующих абонементов нет. «Новый», чтобы оформить.' : 'Ничего не нашлось.') + '</p>';
     }).catch(function () {});
   }
@@ -222,16 +222,20 @@
         .then(function (j) { tost('Абонемент №' + j.id + ' оформлен. Скажите номер ученику'); abonKarta(j.id); risAbon(); }).catch(function () {});
     });
   });
+  // «2026-12-05..2026-12-14,…» → «5 дек – 14 дек, …»
+  function periody(str) { return String(str).split(',').map(function (x) { var p = x.split('..'); return dkor(p[0]) + ' – ' + dkor(p[1]); }).join(', '); }
   function abonKarta(id) {
     api('abon_get', { id: id }).then(function (j) {
       var a = j.abon;
       okno('Абонемент №' + a.id, '<p><b>' + esc(a.name) + '</b>' + (a.phone ? ' · <a href="' + telHref(a.phone) + '">' + tel(a.phone) + '</a>' : '') + '</p>' +
-        '<p class="prim">Осталось ' + a.left + ' из ' + a.total + ' · куплен ' + dkor(a.bought) + ' · ' + (a.until ? 'до ' + dkor(a.until) : a.s_pervogo ? '30 дней начнутся с первого занятия' : 'без срока') + (a.closed ? ' · закрыт' : '') + '</p>' +
+        '<p class="prim">Осталось ' + a.left + ' из ' + a.total + ' · куплен ' + dkor(a.bought) + ' · ' + (a.nachat_do ? '30 дней начнутся с первого занятия, не позже ' + dkor(a.nachat_do) : a.until ? 'до ' + dkor(a.until) : a.s_pervogo ? '30 дней начнутся с первого занятия' : 'без срока') + (a.closed ? ' · закрыт' : '') + '</p>' +
         (a.note ? '<p class="prim">' + esc(a.note) + '</p>' : '') +
-        (a.total === 8 && a.until ? (a.zam_dni ? '<p class="prim">Заморожено ' + a.zam_dni + ' из 7 дней, срок продлён. <button type="button" class="ssylka" id="e-zam-otm">Отменить заморозку</button></p>' : '') +
+        (a.total === 8 && a.until && !a.nachat_do ? (a.zam_dni ? '<p class="prim">Заморожено ' + a.zam_dni + ' из 7 дней, срок продлён. <button type="button" class="ssylka" id="e-zam-otm">Отменить заморозку</button></p>' : '') +
           (a.zam_dni < 7 ? '<form id="f-zam" class="dva"><select id="e-zam-dni" aria-label="Дней заморозки">' +
             [1, 2, 3, 4, 5, 6, 7].filter(function (n) { return n <= 7 - a.zam_dni; }).map(function (n) { return '<option value="' + n + '"' + (n === 7 - a.zam_dni ? ' selected' : '') + '>' + n + ' ' + (n === 1 ? 'день' : n < 5 ? 'дня' : 'дней') + '</option>'; }).join('') +
             '</select><button class="btn btn--kontur" type="submit">Заморозить</button></form>' : '') : '') +
+        (a.spravki ? '<p class="prim">Заморозка по справке: ' + periody(a.spravki) + '. <button type="button" class="ssylka" id="e-spr-otm">Отменить</button></p>' : '') +
+        (a.until || a.s_pervogo ? '<details style="margin-top:8px"><summary class="ssylka">Заморозить по справке</summary><form id="f-spr"><div class="dva"><div><label for="sp-s">Справка с</label><input id="sp-s" type="date" required></div><div><label for="sp-po">По (включительно)</label><input id="sp-po" type="date" required></div></div><div class="knopki"><button class="btn btn--kontur" type="submit">Заморозить на срок справки</button></div></form></details>' : '') +
         '<div style="margin:16px 0">' + tochki(a.total, a.used, true) + '</div>' +
         '<form id="f-otm" class="dva"><input id="o-data" type="date" value="' + TODAY + '" aria-label="Дата посещения"><button class="btn" type="submit"' + (a.left ? '' : ' disabled') + '>Отметить занятие</button></form>' +
         '<ul class="otmetki" style="margin-top:16px">' + (j.marks.length ? j.marks.map(function (o) {
@@ -258,7 +262,20 @@
         api('abon_edit', { id: a.id, name: $('#e-imya').value.trim(), phone: $('#e-tel').value.trim(), total: +$('#e-n').value, until: $('#e-do').value, note: $('#e-zam').value.trim() })
           .then(function () { tost('Сохранено'); abonKarta(a.id); risAbon(); }).catch(function () {});
       });
-      var fz = $('#f-zam'), zo = $('#e-zam-otm');
+      var fz = $('#f-zam'), zo = $('#e-zam-otm'), fs = $('#f-spr'), so = $('#e-spr-otm');
+      if (fs) fs.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var s = $('#sp-s').value, po = $('#sp-po').value;
+        if (po < s) { tost('Дата «по» раньше даты «с»'); return; }
+        api('abon_spravka', { id: a.id, s: s, po: po }).then(function (r) {
+          tost('Заморожен, действует до ' + dkor(r.until)); abonKarta(a.id); risAbon();
+        }).catch(function () {});
+      });
+      if (so) so.addEventListener('click', function () {
+        sprosit('Убрать все заморозки по справкам? Срок пересчитается.').then(function (y) {
+          if (y) api('abon_spravka', { id: a.id, otmena: true }).then(function () { tost('Заморозка по справке снята'); abonKarta(a.id); risAbon(); }).catch(function () {});
+        });
+      });
       if (fz) fz.addEventListener('submit', function (ev) {
         ev.preventDefault();
         var dni = +$('#e-zam-dni').value;

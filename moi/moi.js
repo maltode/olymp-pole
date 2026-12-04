@@ -71,9 +71,10 @@
     var tochki = '';
     for (var i = 0; i < a.total; i++) tochki += '<i' + (i < a.used ? ' class="z"' : '') + '></i>';
     var srok = a.active
-      ? (a.until ? 'Действует до ' + den(a.until) + ' включительно.' : a.s_pervogo ? '30 дней начнутся с первого занятия.' : 'Без срока.')
+      ? (a.nachat_do ? '30 дней начнутся с первого занятия, но не позже ' + den(a.nachat_do) + '.' : a.until ? 'Действует до ' + den(a.until) + ' включительно.' : 'Без срока.')
       : a.konec === 'srok' ? 'Срок закончился ' + den(a.until) + '.' : a.konec === 'used' ? 'Все занятия использованы.' : 'Абонемент закрыт.';
     var zam = a.zamorozka ? '<p>Заморозка: ' + den(a.zamorozka) + '.</p>' : '';
+    if (a.spravki) zam += '<p>Абонемент замораживался: ' + a.spravki.split(',').map(function (x) { var p = x.split('..'); return 'с ' + den(p[0]) + ' по ' + den(p[1]); }).join(', ') + '.</p>';
     var daty = a.dates.length ? '<p>Посещения: ' + a.dates.map(function (x) { var y = d(x); return y.getUTCDate() + '.' + String(y.getUTCMonth() + 1).padStart(2, '0'); }).join(', ') + '</p>' : '<p>Посещений по абонементу пока нет.</p>';
     var kupit = a.active ? '' : '<p><a class="ssylka" data-vnesh href="' + SAJT + '#ceny">Цены и абонементы</a></p>';
     return '<div class="ab' + (a.active ? '' : ' neakt') + '"><div class="ab-v"><b>Абонемент №' + a.nomer + '</b><span>на ' + a.total + ' занятий</span></div>' +
