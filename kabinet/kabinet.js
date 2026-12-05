@@ -25,7 +25,7 @@
         return r.json();
       })
       .then(function (j) { if (j.error && !j.ok) throw new Error(j.error); return j; })
-      .catch(function (e) { if (e.message !== 'auth') tost({ bad: 'Проверьте поля формы', peresek: 'Этот период пересекается с уже внесённой справкой', pozdno: 'Справка начинается после окончания абонемента', nosrok: 'Морозить нечего: срок ещё не идёт или абонемент без срока' }[e.message] || 'Не получилось: нет связи или ошибка. Попробуйте ещё раз.'); throw e; });
+      .catch(function (e) { if (e.message !== 'auth') tost({ bad: 'Проверьте поля формы', peresek: 'Этот период пересекается с уже внесённой справкой', pozdno: 'Справка начинается после окончания абонемента', nosrok: 'Морозить нечего: срок ещё не идёт или абонемент без срока', zanyatie: 'Это занятие отменено. Сначала нажмите «Вернуть занятие»', dubl: 'Этот человек уже записан на это занятие заново', neotmenena: 'Запись уже в силе' }[e.message] || 'Не получилось: нет связи или ошибка. Попробуйте ещё раз.'); throw e; });
   }
   function pokazatVhod() {
     document.querySelectorAll('.vkladka').forEach(function (s) { s.hidden = true; });
@@ -112,7 +112,7 @@
   }
   function chelovek(z) {
     var mt = [];
-    var st = { new: ['новая запись', 'zol'], ok: ['подтверждена', ''], byl: ['пришла', 'ok'], net: ['не пришла', 'err'], wait: ['лист ожидания', 'zol'] }[z.status] || [z.status, ''];
+    var st = { new: ['новая запись', 'zol'], ok: ['подтверждена', ''], byl: ['пришла', 'ok'], net: ['не пришла', 'err'], wait: ['лист ожидания', 'zol'], cancel: ['отменена', 'err'] }[z.status] || [z.status, ''];
     mt.push('<span class="mt ' + st[1] + '">' + st[0] + '</span>');
     mt.push('<span class="mt">' + (OPL[z.oplata] || z.oplata) + '</span>');
     if (z.abon) mt.push('<span class="mt zol">абонемент №' + z.abon.id + ': осталось ' + z.abon.left + ' из ' + z.abon.total + '</span>');
@@ -123,8 +123,9 @@
     if (['new', 'ok', 'wait'].indexOf(z.status) > -1) { kn.push(['byl', 'Пришла', '']); kn.push(['net', 'Не пришла', 'btn--k']); kn.push(['cancel', 'Отменить', 'btn--opas']); }
     if (z.status === 'byl') kn.push(['ok', 'Убрать отметку', 'btn--k']);
     if (z.status === 'net') { kn.push(['byl', 'Всё-таки пришла', 'btn--k']); kn.push(['ok', 'Убрать отметку', 'btn--k']); }
+    if (z.status === 'cancel') kn.push(['vernut', 'Вернуть запись', 'btn--k']);
     var th = telHref(z.phone);
-    return '<div class="chel"><div class="chel-v"><b>' + esc(z.name) + '</b>' + (th ? '<a href="' + th + '">' + tel(z.phone) + '</a>' : '') + '</div>' +
+    return '<div class="chel' + (z.status === 'cancel' ? ' ushla' : '') + '"><div class="chel-v"><b>' + esc(z.name) + '</b>' + (th ? '<a href="' + th + '">' + tel(z.phone) + '</a>' : '') + '</div>' +
       '<div class="metki">' + mt.join('') + '</div>' +
       '<div class="deystviya">' + kn.map(function (k) { return '<button type="button" class="btn btn--mal ' + k[2] + '" data-zid="' + z.id + '" data-st="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>';
   }
@@ -141,7 +142,14 @@
           risDen();
         }).catch(function () { b.disabled = false; });
       };
-      if (b.dataset.st === 'cancel') sprosit('Отменить запись? Место освободится на сайте.').then(function (y) { if (y) go(); });
+      if (b.dataset.st === 'vernut') {
+        b.disabled = true;
+        api('zapis_vernut', { id: +b.dataset.zid }).then(function (j) {
+          tost(j.status === 'wait' ? 'Мест уже нет: запись в листе ожидания' : 'Запись возвращена');
+          risDen();
+        }).catch(function () { b.disabled = false; });
+      }
+      else if (b.dataset.st === 'cancel') sprosit('Отменить запись? Место освободится на сайте.').then(function (y) { if (y) go(); });
       else go();
       return;
     }

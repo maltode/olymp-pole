@@ -57,6 +57,7 @@ label.gal{display:flex;align-items:center;gap:8px;font-weight:400;font-size:var(
 .zan.otm{opacity:.72}
 .chel{display:grid;gap:8px;padding:16px;border-bottom:1px solid var(--line)}
 .chel:last-of-type{border-bottom:0}
+.chel.ushla .chel-v,.chel.ushla .metki{opacity:.55}
 .chel-v{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .chel-v b{font-weight:600}
 .chel-v a{font-size:var(--fs);color:var(--muted);text-decoration:none;white-space:nowrap}
