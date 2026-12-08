@@ -1,7 +1,7 @@
 // Страница тренера Olymp Pole по личной ссылке …/trener/#t=<код> (выдаёт София в кабинете, «Расписание»).
 // Только просмотр: свои группы на 14 дней с именами записанных (без телефонов) и свои брони зала.
 (function () {
-  var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8797' : 'https://d5dodm8kkkc2e00be9sq.y0g3kng5.apigw.yandexcloud.net';
+  var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8797' : 'https://olymp-pole-bot.capybaria-bot.workers.dev';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var DN = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];

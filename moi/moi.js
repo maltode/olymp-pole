@@ -2,7 +2,7 @@
 // Telegram передаёт подпись (initData), сервер по ней находит номер, которым ученик поделился в боте,
 // и отдаёт его ближайшие записи, абонемент и прошедшие занятия. Запись можно отменить: «Не смогу прийти».
 (function () {
-  var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8797' : 'https://d5dodm8kkkc2e00be9sq.y0g3kng5.apigw.yandexcloud.net';
+  var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8797' : 'https://olymp-pole-bot.capybaria-bot.workers.dev';
   var SAJT = '../';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
