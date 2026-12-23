@@ -4,6 +4,10 @@
   'use strict';
   // На компьютере разработчика (localhost) — локальная копия сервера с тестовой базой
   var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8797' : 'https://olymp-pole-bot.capybaria-bot.workers.dev';
+  // Второй адрес в Яндекс Облаке: туда сайт идёт сам, если Cloudflare не ответил. '' = запасной путь выключен
+  var ZAP = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8798' : '';
+  var Z = window.Zapas({ osn: API, zap: ZAP, klient: 'olymp', poluchilos: doshlo });
+  var KONTAKTY = 'позвоните <a class="v-tekste" href="tel:+79602408032">+7&nbsp;960&nbsp;240-80-32</a> или напишите во <a class="v-tekste" href="https://vk.ru/olymppole" target="_blank" rel="noopener">ВКонтакте</a>';
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
   var html = document.documentElement;
@@ -63,11 +67,25 @@
   function naDen(iso) { return D.items.filter(function (i) { return i.date === iso; }); }
 
   function zagruzit(cb) {
-    fetch(API + '/raspisanie', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (j) { D = j; cb && cb(); })
-      .catch(function () {
-        if (!D) $('#zanyatiya').innerHTML = '<li class="pustoj">Не получилось загрузить расписание. Обновите страницу или напишите студии во <a class="ssylka" href="https://vk.ru/olymppole" target="_blank" rel="noopener">ВКонтакте</a>.</li>';
-      });
+    Z.poluchit('/raspisanie', function (j, ts) {
+      if (j && ts) j = izSnimka(j);
+      if (!j || !j.groups) { if (!D) $('#zanyatiya').innerHTML = '<li class="pustoj">Не получилось загрузить расписание. Обновите страницу, ' + KONTAKTY + '.</li>'; return; }
+      D = j; proVremya(ts); cb && cb();
+    });
+  }
+  // Снимок мог быть сделан раньше: сегодняшний день и прошедшие занятия считаем по часам
+  function izSnimka(j) {
+    var t = new Date(Date.now() + 3 * 3600e3), seg = t.toISOString().slice(0, 10), min = t.getUTCHours() * 60 + t.getUTCMinutes() + 30;
+    var items = j.items.filter(function (i) { return i.date > seg || (i.date === seg && +i.time.slice(0, 2) * 60 + +i.time.slice(3) >= min); });
+    return items.length ? { today: seg, groups: j.groups, items: items } : null;
+  }
+  // Человеку видно, на какое время показаны места
+  function proVremya(ts) {
+    var el = $('#na-vremya');
+    if (!el) { el = document.createElement('p'); el.id = 'na-vremya'; el.className = 'melko'; el.style.marginBottom = '16px'; $('#zanyatiya').insertAdjacentElement('beforebegin', el); }
+    el.hidden = !ts; if (!ts) return;
+    var t = new Date(ts + 3 * 3600e3).toISOString(), den = t.slice(0, 10) === D.today ? '' : dataKor(t.slice(0, 10)) + ', ';
+    el.textContent = 'Свободные места на ' + den + t.slice(11, 16) + '. ' + (Date.now() - ts > 600e3 ? 'С тех пор они могли измениться.' : 'При записи проверим ещё раз.');
   }
 
   // ---------- уровни ----------
@@ -249,18 +267,43 @@
     var g = vybor;
     var oplata = (document.querySelector('input[name=oplata]:checked') || {}).value || 'razovoe';
     idet = true; $('#go').disabled = true; $('#go').textContent = 'Отправляем…';
-    fetch(API + '/zapis', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ gid: g.gid, date: g.date, name: imyaEl.value.trim(), phone: telEl.value.trim(), oplata: oplata, site: $('#site').value })
-    }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
-      .then(function (res) {
+    var kratko = dataLong(g.date) + ', ' + vremya(g.time) + ', ' + g.title + (g.trainer ? ' (' + g.trainer + ')' : '');
+    var zapasnym = false;
+    function svobodna() { idet = false; $('#go').disabled = false; risovatVybor(); }
+    Z.otpravit('/zapis', { gid: g.gid, date: g.date, name: imyaEl.value.trim(), phone: telEl.value.trim(), oplata: oplata, site: $('#site').value },
+      kratko, Date.parse(g.date + 'T' + g.time + ':00+03:00'), function (chto, res) {
+        if (chto === 'medlenno') {
+          $('#go').textContent = 'Связь медленная, пробуем ещё…';
+          setTimeout(function () { if (idet && !zapasnym) { soobshenie('#o-otpr', ' '); $('#o-otpr').innerHTML = 'Не хочется ждать: ' + KONTAKTY + '.'; } }, 1500);
+          return;
+        }
+        if (chto === 'net') {
+          soobshenie('#o-otpr', ' ');
+          $('#o-otpr').innerHTML = 'Связи со студией сейчас нет. Чтобы место точно осталось за вами, ' + KONTAKTY + '.' + (Z.doshlem ? ' Заявку мы сохранили в этом браузере и отправим сами, когда связь появится. <button type="button" class="ssylka" id="ne-slat">Не отправлять</button>' : '');
+          if (Z.doshlem) $('#ne-slat').addEventListener('click', function () { Z.zabyt(); soobshenie('#o-otpr', 'Хорошо, не отправим.'); });
+          svobodna(); return;
+        }
+        if (chto === 'prinyato') {
+          zapasnym = true;
+          kartochka(res.zaderzhka ? 'Заявка сохранена' : 'Записали', kratko + '. ' + (res.zaderzhka
+            ? 'Связь со студией с перебоями, она увидит заявку позже. Чтобы не ждать, ' + KONTAKTY + '.'
+            : 'Проверяем место, ответ появится здесь в течение минуты. Страницу можно закрыть: если место успели занять, студия напишет сама.'));
+          svobodna(); return;
+        }
+        if (chto === 'dolgo') { kartochka('Заявка сохранена', kratko + '. Студия пока не подтвердила место. Чтобы не ждать, ' + KONTAKTY + '.'); return; }
+        svobodna();
         var j = res.j;
+        if (zapasnym && !(res.s === 200 && j.ok)) {
+          kartochka('Записаться не получилось', kratko + '. Занятие уже началось или его отменили. Студия видит вашу заявку и напишет, а можно сразу выбрать другое время.');
+          zagruzit(vseRisovat); return;
+        }
         if (res.s === 200 && j.ok) {
+          soobshenie('#o-otpr', '');
           var wait = j.status === 'wait';
           $('#gotovo-zag').textContent = j.dup ? 'Вы уже записаны' : wait ? 'Вы в листе ожидания' : 'Вы записаны';
           $('#itog').textContent = dataLong(g.date) + ', ' + vremya(g.time) + ', ' + g.title + (g.trainer ? ' (' + g.trainer + ')' : '') + '. ' +
             (TARIFY[oplata] && oplata !== 'razovoe' ? 'Оплата: ' + TARIFY[oplata].kratko + '. ' : '') +
-            (wait ? 'Если место освободится, студия напишет.' : 'Студия уже получила запись. Адрес: Боровая ул., 116, 3 этаж, кабинет 312.');
+            (wait ? (zapasnym ? 'Последнее место заняли, пока заявка шла. ' : '') + 'Если место освободится, студия напишет.' : 'Студия уже получила запись. Адрес: Боровая ул., 116, 3 этаж, кабинет 312.');
           var tk = $('#tg-knopka');
           if (j.tg) { tk.href = j.tg; tk.hidden = false; $('#tg-prim').hidden = false; } else { tk.hidden = true; $('#tg-prim').hidden = true; }
           $('#forma').hidden = true; $('#gotovo').hidden = false;
@@ -274,10 +317,25 @@
         } else {
           soobshenie('#o-otpr', 'Проверьте имя и телефон и попробуйте ещё раз.');
         }
-      })
-      .catch(function () { soobshenie('#o-otpr', 'Не получилось отправить. Проверьте интернет или напишите студии во ВКонтакте.'); })
-      .then(function () { idet = false; $('#go').disabled = false; risovatVybor(); });
+      });
   });
+  function kartochka(zag, html) {
+    $('#gotovo-zag').textContent = zag; $('#itog').innerHTML = html;
+    $('#tg-knopka').hidden = true; $('#tg-prim').hidden = true; $('#forma').hidden = true; $('#gotovo').hidden = false;
+    soobshenie('#o-otpr', '');
+    document.body.classList.add('zapisan'); lipkaya();
+  }
+  // Заявка, которую страница дослала сама (связь вернулась, человек открыл сайт снова): полоса внизу экрана
+  function doshlo(z, chto, res) {
+    var el = $('#doshlo'), j = (res && res.j) || {}, ok = chto === 'gotovo' && res.s === 200;
+    if (!el) { el = document.createElement('div'); el.id = 'doshlo'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:60;max-width:560px;margin:auto;padding:16px;background:var(--surface2);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r)'; document.body.appendChild(el); }
+    el.innerHTML = '<b>' + esc(z.opis || 'Ваша заявка') + '</b><br>' + (chto === 'prinyato' ? 'Заявка отправлена, проверяем место.'
+      : z.put === '/perso' ? (ok ? 'Студия получила заявку и напишет.' : 'Отправить не получилось, ' + KONTAKTY + '.')
+      : ok && j.status === 'wait' ? 'Место успели занять, вы в листе ожидания. Освободится, студия напишет.'
+      : ok ? 'Вы записаны.' : 'Записаться не получилось: занятие началось или его отменили. Выберите, пожалуйста, другое.') +
+      ' <button type="button" class="ssylka">Понятно</button>';
+    el.querySelector('button').addEventListener('click', function () { el.remove(); });
+  }
   function pokazatFormu() { $('#forma').hidden = false; $('#gotovo').hidden = true; document.body.classList.remove('zapisan'); lipkaya(); }
   $('#snova').addEventListener('click', function () { pokazatFormu(); vybor = null; $('#vybrano').innerHTML = '<b>Занятие не выбрано</b><span>Выберите его в расписании выше</span>'; k($('#raspisanie')); });
 
@@ -303,6 +361,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !okno.hidden) zakrytOkno(); });
 
   ['soglasie', 'p-soglasie'].forEach(function (id) { $('#' + id).addEventListener('change', function () { if (this.checked) $('#o-' + id).hidden = true; }); });
+  var idetP = false;
   $('#perso-forma').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var im = $('#p-imya'), tl = $('#p-tel');
@@ -312,9 +371,15 @@
     var ps = $('#p-soglasie'); $('#o-p-soglasie').hidden = ps.checked;
     if (!ps.checked) { ps.focus(); return; }
     soobshenie('#o-p-otpr', '');
-    fetch(API + '/perso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: im.value.trim(), phone: tl.value.trim(), msg: $('#p-msg').value.trim(), tip: zayavka, site: $('#p-site').value }) })
-      .then(function (r) { if (!r.ok) throw r.status; $('#perso-forma').hidden = true; $('#perso-gotovo').hidden = false; })
-      .catch(function (s) { soobshenie('#o-p-otpr', s === 429 ? 'Заявка уже отправлена, студия свяжется с вами.' : 'Не получилось отправить. Напишите студии во ВКонтакте.'); });
+    if (idetP) return; idetP = true;
+    Z.otpravit('/perso', { name: im.value.trim(), phone: tl.value.trim(), msg: $('#p-msg').value.trim(), tip: zayavka, site: $('#p-site').value },
+      zayavka === 'arenda' ? 'Аренда зала' : 'Персональное занятие', 0, function (chto, res) {
+        if (chto === 'medlenno') { soobshenie('#o-p-otpr', 'Связь медленная, пробуем ещё…'); return; }
+        idetP = false;
+        if (chto === 'net') { soobshenie('#o-p-otpr', ' '); $('#o-p-otpr').innerHTML = 'Связи со студией сейчас нет, ' + KONTAKTY + '.' + (Z.doshlem ? ' Заявку мы сохранили и отправим сами, когда связь появится.' : ''); return; }
+        if (chto === 'prinyato' || (chto === 'gotovo' && res.s === 200)) { soobshenie('#o-p-otpr', ''); $('#perso-forma').hidden = true; $('#perso-gotovo').hidden = false; return; }
+        if (chto === 'gotovo') soobshenie('#o-p-otpr', res.s === 429 ? 'Заявка уже отправлена, студия свяжется с вами.' : 'Проверьте имя и телефон и попробуйте ещё раз.');
+      });
   });
 
   $('#abon-forma').addEventListener('submit', function (ev) {
@@ -323,8 +388,7 @@
     var itog = $('#abon-itog');
     if (!nomer || !telOk(tel)) { soobshenie('#o-abon', 'Нужны номер абонемента и телефон из 11 цифр.'); return; }
     soobshenie('#o-abon', '');
-    fetch(API + '/abonement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nomer: +nomer, phone: tel }) })
-      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+    Z.zapros(API + '/abonement', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ nomer: +nomer, phone: tel }) }, 12000)
       .then(function (res) {
         if (res.s !== 200) { itog.hidden = true; soobshenie('#o-abon', 'Не нашли абонемент с таким номером и телефоном. Проверьте или спросите тренера.'); return; }
         var a = res.j, tochki = '';
@@ -335,7 +399,7 @@
           (a.dates.length ? '<p>Отмечены: ' + a.dates.map(dataKor).join(', ') + '</p>' : '<p>Посещений пока нет.</p>');
         itog.hidden = false;
       })
-      .catch(function () { soobshenie('#o-abon', 'Не получилось проверить. Попробуйте позже.'); });
+      .catch(function () { soobshenie('#o-abon', ' '); $('#o-abon').innerHTML = 'Проверка сейчас не открывается. Спросите тренера, ' + KONTAKTY + '.'; });
   });
 
   // ---------- кнопка внизу телефона: видна между первым экраном и записью ----------
@@ -365,11 +429,14 @@
 
   // ---------- старт ----------
   zagruzit(function () {
+    // Может прийти дважды: сначала снимок, потом свежее от Cloudflare. Выбранный человеком день не трогаем
+    var pervyj = !dni.length; dni = [];
     for (var i = 0; i < 14; i++) dni.push(addDays(D.today, i));
     var b = blizhajshee();
-    if (b) naDenPereiti(b.i);
+    if (b && pervyj) naDenPereiti(b.i);
     risovatNedelyu();
     vseRisovat();
   });
   risovatUroven();
+  Z.sledit();
 })();
