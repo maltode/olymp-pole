@@ -5,7 +5,7 @@
   // На компьютере разработчика (localhost) — локальная копия сервера с тестовой базой
   var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8797' : 'https://olymp-pole-bot.capybaria-bot.workers.dev';
   // Второй адрес в Яндекс Облаке: туда сайт идёт сам, если Cloudflare не ответил. '' = запасной путь выключен
-  var ZAP = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8798' : '';
+  var ZAP = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8798' : 'https://d5d8ipgm6h117lulucjk.pzzsjmlr.apigw.yandexcloud.net';
   var Z = window.Zapas({ osn: API, zap: ZAP, klient: 'olymp', poluchilos: doshlo });
   var KONTAKTY = 'позвоните <a class="v-tekste" href="tel:+79602408032">+7&nbsp;960&nbsp;240-80-32</a> или напишите во <a class="v-tekste" href="https://vk.ru/olymppole" target="_blank" rel="noopener">ВКонтакте</a>';
   var $ = function (s) { return document.querySelector(s); };
