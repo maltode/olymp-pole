@@ -77,7 +77,7 @@
   function izSnimka(j) {
     var t = new Date(Date.now() + 3 * 3600e3), seg = t.toISOString().slice(0, 10), min = t.getUTCHours() * 60 + t.getUTCMinutes() + 30;
     var items = j.items.filter(function (i) { return i.date > seg || (i.date === seg && +i.time.slice(0, 2) * 60 + +i.time.slice(3) >= min); });
-    return items.length ? { today: seg, groups: j.groups, items: items } : null;
+    return items.length || !j.items.length ? { today: seg, groups: j.groups, items: items } : null;  // студия сама убрала все занятия: это не сбой
   }
   // Человеку видно, на какое время показаны места
   function proVremya(ts) {
@@ -115,6 +115,9 @@
       return '<button type="button" class="den' + (n ? '' : ' pusto') + (i === 0 ? ' segodnya' : '') + '" role="tab" aria-selected="' + (i === den) + '" data-den="' + i + '" aria-label="' + dataLong(iso) + ', групп: ' + n + '">' +
         '<small>' + DN[x.getUTCDay()] + '</small><b>' + x.getUTCDate() + '</b><span class="den-n">' + (n ? n + ' ' + (n === 1 ? 'группа' : n < 5 ? 'группы' : 'групп') : 'нет') + '</span></button>';
     }).join('');
+    // все оставшиеся занятия сегодня отменены: «Открыто до 22:00» было бы неправдой
+    var seg = naDen(D.today);
+    if (seg.length && seg.every(function (z) { return z.cancelled; })) { st.textContent = 'Сегодня занятий нет'; st.classList.remove('on'); }
     $$('.nedeli button').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.ned === ned); });
     $('#den-zag').textContent = (den === 0 ? 'Сегодня, ' : den === 1 ? 'Завтра, ' : '') + dataLong(dni[den]);
   }
@@ -129,6 +132,10 @@
   function risovatGruppy() {
     var gg = naDen(dni[den]).filter(podhodit);
     var el = $('#zanyatiya');
+    if (!gg.length && !D.items.some(function (x) { return !x.cancelled; })) {  // каникулы: занятий нет совсем
+      el.innerHTML = '<li class="pustoj">В ближайшие две недели занятий нет. Когда откроется запись, подскажет студия: ' + KONTAKTY + '.</li>';
+      return;
+    }
     if (!gg.length) {
       var drugie = lv ? naDen(dni[den]).filter(function (x) { return !x.cancelled; }) : [];
       el.innerHTML = '<li class="pustoj">' + (drugie.length
@@ -386,11 +393,12 @@
     ev.preventDefault();
     var nomer = $('#a-nomer').value.replace(/\D/g, ''), tel = $('#a-tel').value;
     var itog = $('#abon-itog');
-    if (!nomer || !telOk(tel)) { soobshenie('#o-abon', 'Нужны номер абонемента и телефон из 11 цифр.'); return; }
-    soobshenie('#o-abon', '');
+    if (!nomer || !telOk(tel)) { soobshenie('#o-a-otpr', 'Нужны номер абонемента и телефон из 11 цифр.'); return; }
+    soobshenie('#o-a-otpr', '');
     Z.zapros(API + '/abonement', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ nomer: +nomer, phone: tel }) }, 12000)
       .then(function (res) {
-        if (res.s !== 200) { itog.hidden = true; soobshenie('#o-abon', 'Не нашли абонемент с таким номером и телефоном. Проверьте или спросите тренера.'); return; }
+        if (res.s !== 200 && res.s !== 404 && res.s !== 400) throw 0;  // сбой на сервере: не говорим «не нашли»
+        if (res.s !== 200) { itog.hidden = true; soobshenie('#o-a-otpr', 'Не нашли абонемент с таким номером и телефоном. Проверьте или спросите тренера.'); return; }
         var a = res.j, tochki = '';
         for (var i = 0; i < a.total; i++) tochki += '<i' + (i < a.used ? ' class="z"' : '') + '></i>';
         var istek = a.until && a.until < (D ? D.today : '');
@@ -399,7 +407,7 @@
           (a.dates.length ? '<p>Отмечены: ' + a.dates.map(dataKor).join(', ') + '</p>' : '<p>Посещений пока нет.</p>');
         itog.hidden = false;
       })
-      .catch(function () { soobshenie('#o-abon', ' '); $('#o-abon').innerHTML = 'Проверка сейчас не открывается. Спросите тренера, ' + KONTAKTY + '.'; });
+      .catch(function () { soobshenie('#o-a-otpr', ' '); $('#o-a-otpr').innerHTML = 'Проверка сейчас не открывается. Спросите тренера, ' + KONTAKTY + '.'; });
   });
 
   // ---------- кнопка внизу телефона: видна между первым экраном и записью ----------

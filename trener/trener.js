@@ -42,10 +42,12 @@
       (z.who ? '<div class="imena"><p>' + esc(z.who) + '</p></div>' : '') + '</div>';
   }
 
-  fetch(API + '/trener', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: kod }) })
-    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+  var ctl = 'AbortController' in window ? new AbortController() : null, srok = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+  fetch(API + '/trener', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: kod }), signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { return r.json().then(function (j) { clearTimeout(srok); return { ok: r.ok, s: r.status, j: j }; }); })
     .then(function (x) {
-      if (!x.ok || !x.j.ok) { oshibka(); return; }
+      if (x.s === 403) { oshibka(); return; }   // код не подошёл. Сбой сервера ссылку не портит
+      if (!x.ok || !x.j.ok) throw 0;
       var j = x.j;
       $('#kto').textContent = 'тренер · ' + j.name;
       document.title = j.name + ' · занятия Olymp Pole';

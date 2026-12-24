@@ -41,8 +41,10 @@
     if (window.confirm(t)) ok();
   }
   function zapros(put, telo) {
-    return fetch(API + put, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tg-Init': init }, body: JSON.stringify(telo || {}) })
-      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); });
+    // сервер молчит: через 15 секунд показываем «Не получилось загрузить», а не вечную загрузку
+    var ctl = 'AbortController' in window ? new AbortController() : null, srok = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+    return fetch(API + put, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tg-Init': init }, body: JSON.stringify(telo || {}), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json().then(function (j) { clearTimeout(srok); return { status: r.status, j: j }; }); });
   }
 
   var STATUS = { new: 'ждёт подтверждения', ok: 'подтверждена', wait: 'лист ожидания' };

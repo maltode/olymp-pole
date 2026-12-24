@@ -19,13 +19,27 @@
     return h;
   }
   function api(op, body) {
-    return fetch(API + '/api/' + op, { method: 'POST', headers: zagolovki(), body: JSON.stringify(body || {}) })
+    // сервер молчит (Cloudflare в России открывается не у всех): через 15 секунд говорим об этом, а не висим
+    var ctl = 'AbortController' in window ? new AbortController() : null, srok = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+    return fetch(API + '/api/' + op, { method: 'POST', headers: zagolovki(), body: JSON.stringify(body || {}), signal: ctl ? ctl.signal : undefined })
       .then(function (r) {
         if (r.status === 401) { pokazatVhod(); throw new Error('auth'); }
         return r.json();
       })
-      .then(function (j) { if (j.error && !j.ok) throw new Error(j.error); return j; })
-      .catch(function (e) { if (e.message !== 'auth') tost({ bad: 'Проверьте поля формы', peresek: 'Этот период пересекается с уже внесённой справкой', pozdno: 'Справка начинается после окончания абонемента', nosrok: 'Морозить нечего: срок ещё не идёт или абонемент без срока', zanyatie: 'Это занятие отменено. Сначала нажмите «Вернуть занятие»', dubl: 'Этот человек уже записан на это занятие заново', neotmenena: 'Запись уже в силе' }[e.message] || 'Не получилось: нет связи или ошибка. Попробуйте ещё раз.'); throw e; });
+      .then(function (j) { clearTimeout(srok); svyazEst(); if (j.error && !j.ok) throw new Error(j.error); return j; })
+      .catch(function (e) { clearTimeout(srok); if (e.name === 'AbortError' || e.name === 'TypeError') netSvyazi(); else if (e.message !== 'auth') tost({ bad: 'Проверьте поля формы', peresek: 'Этот период пересекается с уже внесённой справкой', pozdno: 'Справка начинается после окончания абонемента', nosrok: 'Морозить нечего: срок ещё не идёт или абонемент без срока', zanyatie: 'Это занятие отменено. Сначала нажмите «Вернуть занятие»', dubl: 'Этот человек уже записан на это занятие заново', neotmenena: 'Запись уже в силе' }[e.message] || 'Не получилось: нет связи или ошибка. Попробуйте ещё раз.'); throw e; });
+  }
+  // Плашка держится, пока сервер снова не ответит. Действие могло и дойти: просим проверить
+  function svyazEst() { var e = $('#net-svyazi'); if (e) e.hidden = true; }
+  function netSvyazi() {
+    var e = $('#net-svyazi');
+    if (!e) {
+      e = document.createElement('div'); e.id = 'net-svyazi'; e.setAttribute('role', 'alert'); e.className = 'konflikt'; e.style.margin = '16px';
+      e.innerHTML = 'Сервер не отвечает. Попробуйте другую сеть: мобильный интернет вместо Wi-Fi или наоборот. Если вы что-то сохраняли, проверьте, сохранилось ли. <button type="button" class="ssylka">Открыть заново</button>';
+      e.querySelector('button').addEventListener('click', function () { location.reload(); });
+      $('#ekran').insertBefore(e, $('#ekran').firstChild);
+    }
+    e.hidden = false; tost('Сервер не отвечает. Попробуйте другую сеть');
   }
   function pokazatVhod() {
     document.querySelectorAll('.vkladka').forEach(function (s) { s.hidden = true; });
