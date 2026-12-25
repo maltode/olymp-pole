@@ -113,7 +113,7 @@
   }
   function zanyatie(o) {
     var aktiv = o.zapisi.filter(function (z) { return ['new', 'ok', 'byl'].indexOf(z.status) > -1; }).length;
-    var head = '<div class="zan-shapka"><div><b>' + o.time.replace(/^0/, '') + ' ' + esc(o.title) + '</b><br><span>' + levelText(o.level) + (o.trainer ? ' · ' + esc(o.trainer) : '') + (o.dur !== 60 ? ' · до ' + o.end : '') + '</span></div>' +
+    var head = '<div class="zan-shapka"><div><b>' + o.time.replace(/^0/, '') + ' ' + esc(o.title) + '</b><br><span>' + levelText(o.level) + (o.trainer ? ' · ' + esc(o.trainer) + (o.trainer !== o.trainerBase ? ' <span class="mt zol">замена</span>' : '') : '') + (o.dur !== 60 ? ' · до ' + o.end : '') + '</span></div>' +
       '<span class="schet">' + (o.cancelled ? 'отменено' : aktiv + ' из ' + o.mest) + '</span></div>';
     if (o.cancelled) {
       return '<div class="zan otm">' + head + '<div class="zan-niz"><span class="prim">Занятие отменено, на сайте записаться нельзя</span><button type="button" class="ssylka" data-otmena="' + o.gid + '" data-on="0">Вернуть занятие</button></div></div>';
@@ -122,6 +122,7 @@
     return '<div class="zan">' + head + lyudi +
       '<div class="zan-niz"><button type="button" class="ssylka" data-dobavit="' + o.gid + '">+ Добавить ученика</button>' +
       '<button type="button" class="ssylka" data-limit="' + o.gid + '" data-mest="' + o.mest + '" data-baza="' + o.mestBase + '">Мест: ' + o.mest + (o.mest !== o.mestBase ? ' (обычно ' + o.mestBase + ')' : '') + '</button>' +
+      '<button type="button" class="ssylka" data-zamena="' + o.gid + '" data-tr="' + esc(o.trainer || '') + '" data-trbaza="' + esc(o.trainerBase || '') + '">' + (o.trainer !== o.trainerBase ? 'Вернуть ' + esc(o.trainerBase || 'преподавателя') : 'Замена преподавателя') + '</button>' +
       '<button type="button" class="ssylka" data-otmena="' + o.gid + '" data-on="1">Отменить занятие</button></div></div>';
   }
   function chelovek(z) {
@@ -187,6 +188,24 @@
       var sohr = function (v) { api('limit', { gid: lg, date: den, mest: v }).then(function (j) { zakryt(); tost('Мест на занятии: ' + j.mest); risDen(); }).catch(function () {}); };
       $('#f-lim').addEventListener('submit', function (ev) { ev.preventDefault(); var v = +$('#l-m').value; if (v >= 1 && v <= 50) sohr(v); });
       var sb = $('#l-sbros'); if (sb) sb.addEventListener('click', function () { sohr(''); });
+      return;
+    }
+    // Замена преподавателя только на это занятие: в другие недели остаётся преподаватель из расписания
+    if (b.dataset.zamena) {
+      var zg = +b.dataset.zamena, trBaza = b.dataset.trbaza, trSejchas = b.dataset.tr;
+      var sohrZ = function (v) {
+        api('zamena', { gid: zg, date: den, trainer: v }).then(function (j) {
+          zakryt(); tost(j.zamena ? 'Замена на ' + dlong(den) + ': ' + j.trainer : 'Ведёт ' + (j.trainer || 'преподаватель из расписания')); risDen();
+        }).catch(function () {});
+      };
+      if (trSejchas !== trBaza) { sohrZ(''); return; }
+      okno('Замена ' + dlong(den), '<form id="f-zam"><p class="prim">Меняется только это занятие. В другие недели остаётся ' + esc(trBaza || 'преподаватель из расписания') + '.</p>' +
+        '<label for="z-tr">Кто ведёт</label><input id="z-tr" list="z-imena" required maxlength="40" autocomplete="off"><datalist id="z-imena"></datalist>' +
+        '<div class="knopki"><button class="btn" type="submit">Сохранить</button></div></form>');
+      api('imena', {}).then(function (j) {
+        var dl = $('#z-imena'); if (dl) dl.innerHTML = j.imena.filter(function (x) { return x !== trBaza; }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+      }).catch(function () {});
+      $('#f-zam').addEventListener('submit', function (ev) { ev.preventDefault(); var v = $('#z-tr').value.trim(); if (v) sohrZ(v); });
       return;
     }
     if (b.dataset.otmena) {
